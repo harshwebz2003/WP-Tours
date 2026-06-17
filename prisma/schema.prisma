@@ -1,0 +1,440 @@
+// ================================================================
+// WP Tours & Travels — Prisma Database Schema
+// PostgreSQL + Prisma ORM
+// ================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────
+
+enum Role {
+  USER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum PackageCategory {
+  LUXURY
+  BUDGET
+  FAMILY
+  ADVENTURE
+  HONEYMOON
+  WILDLIFE
+  CAMPING
+  SURFING
+}
+
+enum BookingType {
+  PACKAGE
+  HOTEL
+  TRANSPORT
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  REFUNDED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  STRIPE
+  PAYPAL
+  BANK_TRANSFER
+}
+
+enum TransportType {
+  CAR
+  VAN
+  BUS
+  TUKTUK
+  AIRPORT_PICKUP
+  DRIVER
+}
+
+enum CouponType {
+  PERCENT
+  FIXED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum NotificationType {
+  BOOKING_CONFIRMED
+  BOOKING_CANCELLED
+  PAYMENT_RECEIVED
+  REVIEW_POSTED
+  GENERAL
+  PROMOTION
+}
+
+enum WishlistItemType {
+  DESTINATION
+  PACKAGE
+  HOTEL
+}
+
+// ─── Models ──────────────────────────────────────────────────────
+
+model User {
+  id               String    @id @default(cuid())
+  name             String
+  email            String    @unique
+  password         String?
+  role             Role      @default(USER)
+  avatar           String?
+  phone            String?
+  googleId         String?   @unique
+  isVerified       Boolean   @default(false)
+  isActive         Boolean   @default(true)
+  otp              String?
+  otpExpiresAt     DateTime?
+  refreshToken     String?
+  nationality      String?
+  language         String    @default("en")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  bookings         Booking[]
+  payments         Payment[]
+  reviews          Review[]
+  wishlistItems    WishlistItem[]
+  notifications    Notification[]
+  uploadedMedia    Media[]
+
+  @@map("users")
+}
+
+model Destination {
+  id            String    @id @default(cuid())
+  name          String
+  slug          String    @unique
+  description   String
+  history       String?
+  heroImage     String
+  droneVideo    String?
+  images        String[]
+  country       String    @default("Sri Lanka")
+  region        String?
+  lat           Float
+  lng           Float
+  bestTime      String?
+  weather       Json?
+  ticketPrice   Float     @default(0)
+  tips          String[]
+  rating        Float     @default(0)
+  reviewCount   Int       @default(0)
+  isActive      Boolean   @default(true)
+  isFeatured    Boolean   @default(false)
+  seoTitle      String?
+  seoDesc       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  packages      TourPackage[]
+  reviews       Review[]
+  wishlistItems WishlistItem[]
+
+  @@map("destinations")
+}
+
+model TourPackage {
+  id            String          @id @default(cuid())
+  name          String
+  slug          String          @unique
+  category      PackageCategory
+  price         Float
+  discountPrice Float?
+  duration      Int             // days
+  description   String
+  itinerary     Json            // array of day objects
+  hotelName     String?
+  meals         String[]
+  transport     String?
+  guide         Boolean         @default(false)
+  images        String[]
+  maxGuests     Int             @default(20)
+  minGuests     Int             @default(1)
+  rating        Float           @default(0)
+  reviewCount   Int             @default(0)
+  isActive      Boolean         @default(true)
+  isFeatured    Boolean         @default(false)
+  seoTitle      String?
+  seoDesc       String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  destinationId String?
+  destination   Destination?    @relation(fields: [destinationId], references: [id])
+  bookings      Booking[]
+  reviews       Review[]
+  wishlistItems WishlistItem[]
+
+  @@map("tour_packages")
+}
+
+model Hotel {
+  id            String    @id @default(cuid())
+  name          String
+  slug          String    @unique
+  description   String
+  address       String
+  city          String
+  lat           Float
+  lng           Float
+  pricePerNight Float
+  stars         Int       @default(3)
+  rating        Float     @default(0)
+  reviewCount   Int       @default(0)
+  amenities     String[]
+  images        String[]
+  rooms         Json?     // room types and availability
+  checkInTime   String    @default("14:00")
+  checkOutTime  String    @default("11:00")
+  isActive      Boolean   @default(true)
+  isFeatured    Boolean   @default(false)
+  seoTitle      String?
+  seoDesc       String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  bookings      Booking[]
+  reviews       Review[]
+  wishlistItems WishlistItem[]
+
+  @@map("hotels")
+}
+
+model Transport {
+  id          String        @id @default(cuid())
+  type        TransportType
+  name        String
+  slug        String        @unique
+  description String?
+  pricePerDay Float
+  capacity    Int
+  features    String[]
+  image       String?
+  images      String[]
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  bookings    Booking[]
+
+  @@map("transports")
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  bookingRef      String        @unique @default(cuid())
+  type            BookingType
+  startDate       DateTime
+  endDate         DateTime
+  guests          Int           @default(1)
+  totalPrice      Float
+  discountAmount  Float         @default(0)
+  finalPrice      Float
+  status          BookingStatus @default(PENDING)
+  paymentStatus   PaymentStatus @default(PENDING)
+  paymentIntentId String?
+  notes           String?
+  invoicePdf      String?
+  cancelReason    String?
+  cancelledAt     DateTime?
+  confirmedAt     DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  userId          String
+  user            User          @relation(fields: [userId], references: [id])
+
+  packageId       String?
+  package         TourPackage?  @relation(fields: [packageId], references: [id])
+
+  hotelId         String?
+  hotel           Hotel?        @relation(fields: [hotelId], references: [id])
+
+  transportId     String?
+  transport       Transport?    @relation(fields: [transportId], references: [id])
+
+  couponId        String?
+  coupon          Coupon?       @relation(fields: [couponId], references: [id])
+
+  payments        Payment[]
+  reviews         Review[]
+
+  @@map("bookings")
+}
+
+model Payment {
+  id          String        @id @default(cuid())
+  amount      Float
+  currency    String        @default("USD")
+  method      PaymentMethod @default(STRIPE)
+  stripeId    String?       @unique
+  status      PaymentStatus @default(PENDING)
+  metadata    Json?
+  createdAt   DateTime      @default(now())
+
+  bookingId   String
+  booking     Booking       @relation(fields: [bookingId], references: [id])
+
+  userId      String
+  user        User          @relation(fields: [userId], references: [id])
+
+  @@map("payments")
+}
+
+model Review {
+  id            String    @id @default(cuid())
+  rating        Int       // 1-5
+  title         String?
+  comment       String
+  images        String[]
+  isApproved    Boolean   @default(false)
+  helpfulCount  Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+
+  destinationId String?
+  destination   Destination? @relation(fields: [destinationId], references: [id])
+
+  packageId     String?
+  package       TourPackage? @relation(fields: [packageId], references: [id])
+
+  hotelId       String?
+  hotel         Hotel?    @relation(fields: [hotelId], references: [id])
+
+  bookingId     String?
+  booking       Booking?  @relation(fields: [bookingId], references: [id])
+
+  @@map("reviews")
+}
+
+model Coupon {
+  id          String      @id @default(cuid())
+  code        String      @unique
+  description String?
+  discount    Float
+  type        CouponType  @default(PERCENT)
+  minAmount   Float       @default(0)
+  maxUses     Int         @default(100)
+  usedCount   Int         @default(0)
+  isActive    Boolean     @default(true)
+  expiresAt   DateTime?
+  createdAt   DateTime    @default(now())
+
+  bookings    Booking[]
+
+  @@map("coupons")
+}
+
+model Blog {
+  id          String    @id @default(cuid())
+  title       String
+  slug        String    @unique
+  content     String
+  excerpt     String?
+  coverImage  String?
+  author      String    @default("WP Tours Team")
+  tags        String[]
+  readTime    Int       @default(5) // minutes
+  views       Int       @default(0)
+  isPublished Boolean   @default(false)
+  seoTitle    String?
+  seoDesc     String?
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("blogs")
+}
+
+model Media {
+  id          String    @id @default(cuid())
+  url         String
+  publicId    String    @unique
+  type        MediaType @default(IMAGE)
+  folder      String    @default("general")
+  altText     String?
+  size        Int?      // bytes
+  width       Int?
+  height      Int?
+  createdAt   DateTime  @default(now())
+
+  uploadedById String?
+  uploadedBy   User?    @relation(fields: [uploadedById], references: [id])
+
+  @@map("media")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  title     String
+  message   String
+  type      NotificationType @default(GENERAL)
+  isRead    Boolean          @default(false)
+  link      String?
+  createdAt DateTime         @default(now())
+
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+
+  @@map("notifications")
+}
+
+model WishlistItem {
+  id        String           @id @default(cuid())
+  type      WishlistItemType
+  createdAt DateTime         @default(now())
+
+  userId    String
+  user      User             @relation(fields: [userId], references: [id])
+
+  destinationId String?
+  destination   Destination? @relation(fields: [destinationId], references: [id])
+
+  packageId String?
+  package   TourPackage?     @relation(fields: [packageId], references: [id])
+
+  hotelId   String?
+  hotel     Hotel?           @relation(fields: [hotelId], references: [id])
+
+  @@unique([userId, destinationId])
+  @@unique([userId, packageId])
+  @@unique([userId, hotelId])
+  @@map("wishlist_items")
+}
+
+model PageContent {
+  id        String    @id @default(cuid())
+  key       String    @unique // e.g. "home_hero", "about_mission"
+  title     String
+  content   Json      // flexible content blocks
+  isActive  Boolean   @default(true)
+  updatedAt DateTime  @updatedAt
+
+  @@map("page_contents")
+}
